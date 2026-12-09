@@ -241,6 +241,25 @@ class Connector_EDD_Test extends WP_StreamTestCase {
 		$this->assertGreaterThan( 0, did_action( $this->action_prefix . 'callback_edd_pre_update_discount_status' ) );
 	}
 
+	public function test_discount_status_log_with_percent_in_name() {
+		$discount_id = $this->create_simple_percent_discount();
+		edd_update_discount( $discount_id, array( 'name' => '20% Off' ) );
+		$discount = new \EDD_Discount( $discount_id );
+
+		// The message goes through vsprintf() in Log::log(), so it must survive that.
+		$this->mock->expects( $this->once() )
+			->method( 'log' )
+			->with(
+				$this->callback(
+					function ( $message ) {
+						return false !== strpos( vsprintf( $message, array() ), '"20% Off"' );
+					}
+				)
+			);
+
+		$discount->update_status( 'inactive' );
+	}
+
 	public function test_settings_transport_import() {
 		$this->mock->expects( $this->once() )
 			->method( 'log' )
