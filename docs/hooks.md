@@ -259,7 +259,7 @@ Filter comment type labels for the Comments connector.
 ### `wp_stream_comments_exclude_comment_types`
 
 - **Type:** filter
-- **Location:** `connectors/class-connector-comments.php:669`
+- **Location:** `connectors/class-connector-comments.php:658`
 - **Parameters:** `$ignored_comment_types`
 
 Filter excluded comment types for the Comments connector.
@@ -517,7 +517,7 @@ Filter excluded post types for the Posts connector.
 ### `wp_stream_predefined_date_intervals`
 
 - **Type:** filter
-- **Location:** `classes/class-date-interval.php:65`
+- **Location:** `classes/class-date-interval.php:63`
 - **Parameters:** `$date_intervals` — Date intervals array.; `$timezone` — Timezone.
 
 Allow other plugins to filter the predefined date intervals.

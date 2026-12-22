@@ -1,5 +1,24 @@
 # Stream Changelog
 
+## 4.5.2 - December 22, 2026
+
+### Security
+
+- Attribute comment records only to the user stored on the comment. Before, when guests could comment and had to enter a name and email address, a guest comment that used a registered user's email address was recorded as that user, with that user's role. The record could then match that user's exclusion rules and author alerts. Reported by Devin McLaughlin (`n0de1918`) ([#2087](https://github.com/xwp/stream/pull/2087)).
+
+### Bug Fixes
+
+- Record comments by logged-in users as their own when comments don't require logging in ([#2087](https://github.com/xwp/stream/pull/2087)).
+- Use the site's manual UTC offset, including offsets with minutes such as UTC+5:45, for the date filters on the records screen ([#2086](https://github.com/xwp/stream/pull/2086)).
+- Stop a fatal error when a discount name in Easy Digital Downloads contains `%` ([#2081](https://github.com/xwp/stream/pull/2081)).
+- Stop a PHP warning in the bbPress connector when a reply's topic no longer exists ([#2075](https://github.com/xwp/stream/pull/2075)).
+- Skip invalid WooCommerce settings pages added by other plugins instead of causing a fatal error ([#1998](https://github.com/xwp/stream/pull/1998)).
+
+### Development
+
+- Explain how custom connectors and alert types should assign inherited properties in the constructor ([#2068](https://github.com/xwp/stream/pull/2068)).
+- Update Node.js to `^24.24.0` ([#2077](https://github.com/xwp/stream/pull/2077), [#2082](https://github.com/xwp/stream/pull/2082)), `@playwright/test` to `^1.66.1` ([#2078](https://github.com/xwp/stream/pull/2078), [#2084](https://github.com/xwp/stream/pull/2084), [#2085](https://github.com/xwp/stream/pull/2085)), `@types/node` to `^24.19.5` ([#2076](https://github.com/xwp/stream/pull/2076), [#2083](https://github.com/xwp/stream/pull/2083)), `globals` to `^17.15.1` ([#2079](https://github.com/xwp/stream/pull/2079), [#2088](https://github.com/xwp/stream/pull/2088)), `npm-run-all2` to `^9.1.0` ([#2074](https://github.com/xwp/stream/pull/2074)), and `jquery` to 4.1.0 ([#2073](https://github.com/xwp/stream/pull/2073)).
+
 ## 4.5.1 - November 16, 2026
 
 ### Security
@@ -33,8 +52,8 @@
 ### Breaking Changes
 
 - Raise the minimum PHP version from 7.2 to **7.4**. Sites running PHP below 7.4 see an admin notice (for users who can activate plugins) and Stream remains inactive — no fatal error. PHP 7.2 and PHP 7.3 are no longer supported ([XWPENG-46](https://xwp-co.atlassian.net/browse/XWPENG-46)).
-- Add native PHP types to the public properties of `Connector` and the built-in connectors. A custom connector must declare the same types, for example `public string $name = 'my_plugin';`, `public array $actions = array();`, and `public bool $register_frontend = false;`. A connector that declares these properties without types causes a PHP fatal error when it loads ([XWPENG-47](https://xwp-co.atlassian.net/browse/XWPENG-47)).
-- Add native PHP types to the `$slug` property of `Alert_Type` and `Alert_Trigger`, the `$slug` and `$name` properties of `Exporter`, and the public properties of the built-in alert types, alert triggers, and exporters. A custom alert type, alert trigger, or exporter that redeclares these properties must use the same type, for example `public string $slug = 'my_alert';`. A class that redeclares them without a type causes a PHP fatal error when it loads ([XWPENG-47](https://xwp-co.atlassian.net/browse/XWPENG-47)).
+- Add native PHP types to the public properties of `Connector` and the built-in connectors. A custom connector that redeclares these properties without the same types, for example `public $name = 'my_plugin';`, causes a PHP fatal error when it loads. Assign the values in the connector's constructor instead, for example `$this->name = 'my_plugin';`. This works with Stream versions before and after 4.5.0, unlike a typed redeclaration such as `public string $name`, which causes a fatal error on Stream 4.4.x and earlier. See [How to add a connector](docs/adding-a-connector.md#assign-properties-in-the-constructor) ([XWPENG-47](https://xwp-co.atlassian.net/browse/XWPENG-47), [#2067](https://github.com/xwp/stream/issues/2067)).
+- Add native PHP types to the `$slug` property of `Alert_Type` and `Alert_Trigger`, the `$slug` and `$name` properties of `Exporter`, and the public properties of the built-in alert types, alert triggers, and exporters. A custom alert type, alert trigger, or exporter that redeclares these properties without the same type, for example `public $slug = 'my_alert';`, causes a PHP fatal error when it loads. Assign the values in the constructor instead, after calling `parent::__construct( $plugin )` for alert types and alert triggers, for example `$this->slug = 'my_alert';`. This works with Stream versions before and after 4.5.0. See [How to add an alert type](docs/adding-an-alert-type.md#assign-slug-in-the-constructor) ([XWPENG-47](https://xwp-co.atlassian.net/browse/XWPENG-47), [#2067](https://github.com/xwp/stream/issues/2067)).
 
 ### Enhancements
 

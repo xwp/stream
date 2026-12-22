@@ -4,7 +4,7 @@ Tags: activity log, audit log, event log, user tracking, security
 Requires at least: 4.6
 Requires PHP: 7.4
 Tested up to: 7.1
-Stable tag: 4.5.1
+Stable tag: 4.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,13 +159,17 @@ Thank you for wanting to make Stream better for everyone!
 
 == Upgrade Notice ==
 
+= 4.5.2 =
+
+Security fix: guest comments are no longer recorded as a registered user when they use that user's email address. Also fixes the records screen date filters on sites with a manual UTC offset.
+
 = 4.5.1 =
 
 Fixes a fatal error when BuddyPress components change outside wp-admin. Record summaries on the records screen are now escaped, so custom connectors that put HTML in summaries show that HTML as text.
 
 = 4.5.0 =
 
-Security fix for a stored cross-site scripting vulnerability in the records user filter (CVE-2026-119216). Also note: custom connectors, alert types, alert triggers, and exporters must now declare typed properties, for example `public string $slug`. An untyped declaration causes a fatal error. See the changelog for details.
+Security fix for a stored cross-site scripting vulnerability in the records user filter (CVE-2026-119216). Also note: custom connectors, alert types, alert triggers, and exporters must not redeclare Stream's properties. Assign them in the constructor. See the changelog.
 
 = 4.4.0 =
 
@@ -177,6 +181,22 @@ Use only `$_SERVER['REMOTE_ADDR']` as the client IP address for event logs witho
 
 
 == Changelog ==
+
+= 4.5.2 - December 22, 2026 =
+
+Security:
+
+* Attribute comment records only to the user stored on the comment. Guest comments that use a registered user's email address are no longer recorded as that user. Reported by Devin McLaughlin (`n0de1918`).
+
+Bug Fixes:
+
+* Record comments by logged-in users as their own when comments don't require logging in.
+* Use the site's manual UTC offset, including offsets with minutes, for the date filters on the records screen.
+* Stop a fatal error when a discount name in Easy Digital Downloads contains `%`.
+* Stop a PHP warning in the bbPress connector when a reply's topic no longer exists.
+* Skip invalid WooCommerce settings pages added by other plugins instead of causing a fatal error.
+
+[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#452---december-22-2026)
 
 = 4.5.1 - November 16, 2026 =
 
@@ -201,7 +221,7 @@ Security:
 Breaking Changes:
 
 * Raise the minimum PHP version from 7.2 to 7.4.
-* Custom connectors, alert types, alert triggers, and exporters must declare typed public properties, for example `public string $slug`. An untyped declaration now causes a fatal error.
+* Custom connectors, alert types, alert triggers, and exporters that redeclare Stream's public properties without matching types now cause a fatal error. Assign the values in the constructor instead, for example `$this->slug = 'my_alert';`, which works with Stream versions before and after 4.5.0.
 
 Enhancements:
 
