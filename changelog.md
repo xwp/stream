@@ -1,5 +1,24 @@
 # Stream Changelog
 
+## 4.5.2 - December 22, 2026
+
+### Security
+
+- Attribute comment records only to the user stored on the comment. Before, when guests could comment and had to enter a name and email address, a guest comment that used a registered user's email address was recorded as that user, with that user's role. The record could then match that user's exclusion rules and author alerts. Reported by Devin McLaughlin (`n0de1918`) ([#2087](https://github.com/xwp/stream/pull/2087)).
+
+### Bug Fixes
+
+- Record comments by logged-in users as their own when comments don't require logging in ([#2087](https://github.com/xwp/stream/pull/2087)).
+- Use the site's manual UTC offset, including offsets with minutes such as UTC+5:45, for the date filters on the records screen ([#2086](https://github.com/xwp/stream/pull/2086)).
+- Stop a fatal error when a discount name in Easy Digital Downloads contains `%` ([#2081](https://github.com/xwp/stream/pull/2081)).
+- Stop a PHP warning in the bbPress connector when a reply's topic no longer exists ([#2075](https://github.com/xwp/stream/pull/2075)).
+- Skip invalid WooCommerce settings pages added by other plugins instead of causing a fatal error ([#1998](https://github.com/xwp/stream/pull/1998)).
+
+### Development
+
+- Explain how custom connectors and alert types should assign inherited properties in the constructor ([#2068](https://github.com/xwp/stream/pull/2068)).
+- Update Node.js to `^24.24.0` ([#2077](https://github.com/xwp/stream/pull/2077), [#2082](https://github.com/xwp/stream/pull/2082)), `@playwright/test` to `^1.66.1` ([#2078](https://github.com/xwp/stream/pull/2078), [#2084](https://github.com/xwp/stream/pull/2084), [#2085](https://github.com/xwp/stream/pull/2085)), `@types/node` to `^24.19.5` ([#2076](https://github.com/xwp/stream/pull/2076), [#2083](https://github.com/xwp/stream/pull/2083)), `globals` to `^17.15.1` ([#2079](https://github.com/xwp/stream/pull/2079), [#2088](https://github.com/xwp/stream/pull/2088)), `npm-run-all2` to `^9.1.0` ([#2074](https://github.com/xwp/stream/pull/2074)), and `jquery` to 4.1.0 ([#2073](https://github.com/xwp/stream/pull/2073)).
+
 ## 4.5.1 - November 16, 2026
 
 ### Security
