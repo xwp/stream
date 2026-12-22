@@ -517,7 +517,7 @@ Filter excluded post types for the Posts connector.
 ### `wp_stream_predefined_date_intervals`
 
 - **Type:** filter
-- **Location:** `classes/class-date-interval.php:65`
+- **Location:** `classes/class-date-interval.php:63`
 - **Parameters:** `$date_intervals` — Date intervals array.; `$timezone` — Timezone.
 
 Allow other plugins to filter the predefined date intervals.
