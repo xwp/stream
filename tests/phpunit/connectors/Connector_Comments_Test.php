@@ -88,7 +88,7 @@ class Connector_Comments_Test extends WP_StreamTestCase {
 			array(
 				'role'         => 'editor',
 				'user_email'   => 'jim_bean@example.com',
-				'display_name' => 'Jim Bean',
+				'display_name' => 'J. Bean',
 			)
 		);
 
@@ -150,7 +150,7 @@ class Connector_Comments_Test extends WP_StreamTestCase {
 			array(
 				'role'         => 'editor',
 				'user_email'   => 'jim_bean@example.com',
-				'display_name' => 'Jim Bean',
+				'display_name' => 'J. Bean',
 			)
 		);
 
@@ -195,8 +195,9 @@ class Connector_Comments_Test extends WP_StreamTestCase {
 
 		self::factory()->user->create(
 			array(
-				'role'       => 'editor',
-				'user_email' => 'jim_bean@example.com',
+				'role'         => 'editor',
+				'user_email'   => 'jim_bean@example.com',
+				'display_name' => 'J. Bean',
 			)
 		);
 
@@ -227,6 +228,8 @@ class Connector_Comments_Test extends WP_StreamTestCase {
 		foreach ( $records as $record ) {
 			$this->assertSame( 0, (int) $record->user_id );
 			$this->assertSame( '', $record->user_role );
+			$this->assertStringContainsString( 'Jim Bean', $record->summary );
+			$this->assertStringNotContainsString( 'J. Bean', $record->summary );
 		}
 	}
 
