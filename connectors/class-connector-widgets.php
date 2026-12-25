@@ -163,6 +163,14 @@ class Connector_Widgets extends Connector {
 		unset( $old_widgets['array_version'] );
 		unset( $new_widgets['array_version'] );
 
+		// Treat sidebars that are not arrays as empty, like retrieve_widgets() in core.
+		$as_array = static function ( $widget_ids ) {
+			return is_array( $widget_ids ) ? $widget_ids : array();
+		};
+
+		$old_widgets = array_map( $as_array, $old_widgets ) + array( 'wp_inactive_widgets' => array() );
+		$new_widgets = array_map( $as_array, $new_widgets ) + array( 'wp_inactive_widgets' => array() );
+
 		if ( $old_widgets === $new_widgets ) {
 			return;
 		}
@@ -860,7 +868,7 @@ class Connector_Widgets extends Connector {
 		unset( $sidebars_widgets['array_version'] );
 
 		foreach ( $sidebars_widgets as $sidebar_id => $widget_ids ) {
-			if ( in_array( $widget_id, $widget_ids, true ) ) {
+			if ( is_array( $widget_ids ) && in_array( $widget_id, $widget_ids, true ) ) {
 				return $sidebar_id;
 			}
 		}

@@ -759,7 +759,7 @@ Action fires during RSS xmls printing
 ### `sidebars_widgets`
 
 - **Type:** filter
-- **Location:** `connectors/class-connector-widgets.php:847`
+- **Location:** `connectors/class-connector-widgets.php:855`
 - **Parameters:** `$sidebars_widgets` — Sidebar Widgets in Options table; `$inserted` — Inserted Sidebar Widgets
 
 Filter allows for insertion of sidebar widgets
