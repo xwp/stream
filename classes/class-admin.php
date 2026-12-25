@@ -96,6 +96,11 @@ class Admin {
 	public ?Export $export = null;
 
 	/**
+	 * Holds Alert_Port class
+	 */
+	public ?Alert_Port $alert_port = null;
+
+	/**
 	 * List table object
 	 */
 	public ?List_Table $list_table = null;
@@ -255,6 +260,7 @@ class Admin {
 		$this->network     = new Network( $this->plugin );
 		$this->live_update = new Live_Update( $this->plugin );
 		$this->export      = new Export( $this->plugin );
+		$this->alert_port  = new Alert_Port( $this->plugin );
 
 		// Check if the host has configured the `REMOTE_ADDR` correctly.
 		$client_ip = $this->plugin->get_client_ip_address();
