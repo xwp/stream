@@ -14,10 +14,8 @@ class Connector_EDD extends Connector {
 
 	/**
 	 * Connector slug
-	 *
-	 * @var string
 	 */
-	public $name = 'edd';
+	public string $name = 'edd';
 
 	/**
 	 * Holds tracked plugin minimum version required
@@ -28,10 +26,8 @@ class Connector_EDD extends Connector {
 
 	/**
 	 * Actions registered for this connector
-	 *
-	 * @var array
 	 */
-	public $actions = array(
+	public array $actions = array(
 		'update_option',
 		'add_option',
 		'delete_option',
@@ -53,40 +49,30 @@ class Connector_EDD extends Connector {
 
 	/**
 	 * Tracked option keys
-	 *
-	 * @var array
 	 */
-	public $options = array();
+	public array $options = array();
 
 	/**
 	 * Tracking registered Settings, with overridden data
-	 *
-	 * @var array
 	 */
-	public $options_override = array();
+	public array $options_override = array();
 
 	/**
 	 * Tracking user meta updates related to this connector
-	 *
-	 * @var array
 	 */
-	public $user_meta = array(
+	public array $user_meta = array(
 		'edd_user_public_key',
 	);
 
 	/**
 	 * Flag status changes to not create duplicate entries
-	 *
-	 * @var bool
 	 */
-	public $is_discount_status_change = false;
+	public bool $is_discount_status_change = false;
 
 	/**
 	 * Flag status changes to not create duplicate entries
-	 *
-	 * @var bool
 	 */
-	public $is_payment_status_change = false;
+	public bool $is_payment_status_change = false;
 
 	/**
 	 * Check if plugin dependencies are satisfied and add an admin notice if not
@@ -207,6 +193,7 @@ class Connector_EDD extends Connector {
 		} elseif ( 'api_keys' === $record->context ) {
 			$user = new \WP_User( $record->object_id );
 
+			/** This filter is documented in Easy Digital Downloads. */
 			if ( apply_filters( 'edd_api_log_requests', true ) ) {
 				$links[ esc_html__( 'View API Log', 'stream' ) ] = add_query_arg(
 					array(
@@ -394,14 +381,16 @@ class Connector_EDD extends Connector {
 				continue;
 			}
 
+			// EDD settings include payment gateway API keys and secrets, so
+			// redact credential-looking fields before they are persisted.
 			$this->log(
 				/* translators: %s: a setting title (e.g. "Language") */
 				__( '"%s" setting updated', 'stream' ),
 				array(
 					'option_title' => $field['name'],
 					'option'       => $option,
-					'old_value'    => isset( $old_value[ $option ] ) ? $old_value[ $option ] : null,
-					'value'        => isset( $new_value[ $option ] ) ? $new_value[ $option ] : null,
+					'old_value'    => isset( $old_value[ $option ] ) ? $this->redact_secret_values( $old_value[ $option ], $option ) : null,
+					'value'        => isset( $new_value[ $option ] ) ? $this->redact_secret_values( $new_value[ $option ], $option ) : null,
 					'tab'          => $tab,
 				),
 				null,
@@ -479,7 +468,7 @@ class Connector_EDD extends Connector {
 			sprintf(
 				/* translators: %1$s: a discount title, %2$s: a status (e.g. "Mother's Day", "activated") */
 				__( '"%1$s" discount %2$s', 'stream' ),
-				edd_get_discount_field( $code_id, 'name' ),
+				$this->escape_percentages( (string) edd_get_discount_field( $code_id, 'name' ) ),
 				'active' === $new_status ? esc_html__( 'activated', 'stream' ) : esc_html__( 'deactivated', 'stream' )
 			),
 			array(

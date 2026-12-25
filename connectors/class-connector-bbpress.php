@@ -13,10 +13,8 @@ namespace WP_Stream;
 class Connector_BbPress extends Connector {
 	/**
 	 * Connector slug
-	 *
-	 * @var string
 	 */
-	public $name = 'bbpress';
+	public string $name = 'bbpress';
 
 	/**
 	 * Holds tracked plugin minimum version required
@@ -27,49 +25,37 @@ class Connector_BbPress extends Connector {
 
 	/**
 	 * Actions registered for this connector
-	 *
-	 * @var array
 	 */
-	public $actions = array(
+	public array $actions = array(
 		'bbp_toggle_topic_admin',
 	);
 
 	/**
 	 * Tracked option keys
-	 *
-	 * @var array
 	 */
-	public $options = array(
+	public array $options = array(
 		'bbpress' => null,
 	);
 
 	/**
 	 * Flag to stop logging update logic twice
-	 *
-	 * @var bool
 	 */
-	public $is_update = false;
+	public bool $is_update = false;
 
 	/**
 	 * Stores an activity to be deleted for use across multiple callbacks.
-	 *
-	 * @var bool
 	 */
-	public $deleted_activity = false;
+	public bool $deleted_activity = false;
 
 	/**
 	 * Stores post data of an activity to be deleted for use across multiple callbacks.
-	 *
-	 * @var array
 	 */
-	public $delete_activity_args = array();
+	public array $delete_activity_args = array();
 
 	/**
 	 * Flag for ignoring irrelevant activity deletions.
-	 *
-	 * @var bool
 	 */
-	public $ignore_activity_bulk_deletion = false;
+	public bool $ignore_activity_bulk_deletion = false;
 
 	/**
 	 * Check if plugin dependencies are satisfied and add an admin notice if not
@@ -201,16 +187,21 @@ class Connector_BbPress extends Connector {
 			$data['action']        = 'updated';
 		} elseif ( 'posts' === $data['connector'] && in_array( $data['context'], array( 'forum', 'topic', 'reply' ), true ) ) {
 			if ( 'reply' === $data['context'] ) {
-				if ( 'updated' === $data['action'] ) {
-					/* translators: %s: a post title (e.g. "Hello World") */
-					$data['message']            = esc_html__( 'Replied on "%s"', 'stream' );
-					$data['args']['post_title'] = get_post( wp_get_post_parent_id( $data['object_id'] ) )->post_title;
+				$topic_id = wp_get_post_parent_id( $data['object_id'] );
+				$topic    = $topic_id ? get_post( $topic_id ) : null;
+
+				// The parent topic may already be gone, e.g. purged by wp_scheduled_delete before its replies.
+				if ( $topic ) {
+					if ( 'updated' === $data['action'] ) {
+						/* translators: %s: a post title (e.g. "Hello World") */
+						$data['message'] = esc_html__( 'Replied on "%s"', 'stream' );
+					}
+					$data['args']['post_title'] = sprintf(
+						/* translators: %s a post title (e.g. "Hello World") */
+						__( 'Reply to: %s', 'stream' ),
+						$topic->post_title
+					);
 				}
-				$data['args']['post_title'] = sprintf(
-					/* translators: %s a post title (e.g. "Hello World") */
-					__( 'Reply to: %s', 'stream' ),
-					get_post( wp_get_post_parent_id( $data['object_id'] ) )->post_title
-				);
 			}
 
 			$data['connector'] = $this->name;

@@ -17,49 +17,61 @@ abstract class Connector {
 	 *
 	 * @var string
 	 */
-	public $name = null;
+	public string $name = '';
 
 	/**
 	 * Actions registered for this connector
-	 *
-	 * @var array
 	 */
-	public $actions = array();
+	public array $actions = array();
 
 	/**
 	 * Store delayed logs
-	 *
-	 * @var array
 	 */
-	public $delayed = array();
+	public array $delayed = array();
 
 	/**
-	 * Previous Stream entry in same request
+	 * Previous Stream entry in same request.
+	 * Nothing in the plugin writes this property.
 	 *
-	 * @var int
+	 * @var int|null
 	 */
-	public $prev_stream = null;
+	public ?int $prev_stream = null;
 
 	/**
 	 * Register connector in the WP Admin
-	 *
-	 * @var bool
 	 */
-	public $register_admin = true;
+	public bool $register_admin = true;
 
 	/**
 	 * Register connector in the WP Frontend
-	 *
-	 * @var bool
 	 */
-	public $register_frontend = true;
+	public bool $register_frontend = true;
 
 	/**
 	 * Holds connector registration status flag.
-	 *
-	 * @var bool
 	 */
-	private $is_registered = false;
+	private bool $is_registered = false;
+
+	/**
+	 * Return translated connector label.
+	 *
+	 * @return string
+	 */
+	abstract public function get_label();
+
+	/**
+	 * Return translated context labels.
+	 *
+	 * @return array<string, string>
+	 */
+	abstract public function get_context_labels();
+
+	/**
+	 * Return translated action labels.
+	 *
+	 * @return array<string, string>
+	 */
+	abstract public function get_action_labels();
 
 	/**
 	 * Is the connector currently registered?
@@ -164,7 +176,7 @@ abstract class Connector {
 		 *
 		 * @see Connector_ACF::log_override()
 		 *
-		 * @return array|false An array of the data to be logged or false if it should not be logged.
+		 * @param array|false $data An array of the data to be logged or false if it should not be logged.
 		 */
 		$data = apply_filters(
 			'wp_stream_log_data',
@@ -184,6 +196,150 @@ abstract class Connector {
 		}
 
 		return call_user_func_array( array( wp_stream_get_instance()->log, 'log' ), compact( 'connector', 'message', 'args', 'object_id', 'context', 'action', 'user_id' ) );
+	}
+
+	/**
+	 * Substrings that mark a setting name as holding a credential.
+	 *
+	 * Deliberately matched as substrings so unknown third-party settings are
+	 * covered by default: connectors log arbitrary option arrays from other
+	 * plugins, and an allowlist cannot anticipate every field a payment gateway
+	 * or integration might add. Over-redacting a harmless field only costs a
+	 * little detail in the audit log; under-redacting persists a live credential
+	 * in a table that lower-privileged Stream viewers can read.
+	 *
+	 * @const array
+	 */
+	const SECRET_KEY_PATTERNS = array(
+		'pass',
+		'secret',
+		'private_key',
+		'apikey',
+		'token',
+		'webhook',
+		'license',
+		'salt',
+		'credential',
+		'oauth',
+		// PayPal NVP `api_signature`; over-matches e.g. `email_signature`.
+		'signature',
+	);
+
+	/**
+	 * Setting names, or suffixes of them, that hold a credential but do not
+	 * contain any of the substrings above.
+	 *
+	 * Matched against the end of the name so option prefixes used by individual
+	 * plugins (rg_gforms_key, woocommerce_..._key) are covered without treating
+	 * every name that merely contains "key" as sensitive.
+	 *
+	 * @const array
+	 */
+	const SECRET_KEY_SUFFIXES = array(
+		'_key',
+	);
+
+	/**
+	 * Names that end in a secret-looking suffix but are not credentials.
+	 *
+	 * Public halves of key pairs are meant to be published, and redacting them
+	 * removes useful audit detail for no benefit. Matched as substrings so the
+	 * various plugin prefixes are covered.
+	 *
+	 * Only consulted after SECRET_KEY_PATTERNS, so a name containing an
+	 * explicit secret marker is never exempted by appearing "public" too.
+	 *
+	 * @const array
+	 */
+	const PUBLIC_KEY_PATTERNS = array(
+		'public_key',
+		'publishable_key',
+		'site_key',
+	);
+
+	/**
+	 * Placeholder stored in place of a redacted value.
+	 *
+	 * A distinct marker rather than an empty string, so a reader of the audit
+	 * trail can tell "this credential changed, value withheld" apart from "this
+	 * field was cleared" -- an empty string would conflate the two.
+	 *
+	 * @const string
+	 */
+	const REDACTED_PLACEHOLDER = '[redacted]';
+
+	/**
+	 * Whether a setting/field name looks like it holds a credential.
+	 *
+	 * @param string $key Setting or field name.
+	 * @return bool
+	 */
+	public function is_secret_key( $key ) {
+		if ( ! is_string( $key ) || '' === $key ) {
+			return false;
+		}
+
+		$needle = strtolower( $key );
+
+		// An explicit secret marker always wins. The public-name exemption
+		// below is only there to stop the broad "_key" suffix rule from
+		// swallowing published key halves, so it must not be able to rescue a
+		// name that also says "secret", "private_key" or "webhook" -- that
+		// would invert the over-redact-rather-than-under-redact preference.
+		foreach ( self::SECRET_KEY_PATTERNS as $pattern ) {
+			if ( false !== strpos( $needle, $pattern ) ) {
+				return true;
+			}
+		}
+
+		foreach ( self::PUBLIC_KEY_PATTERNS as $pattern ) {
+			if ( false !== strpos( $needle, $pattern ) ) {
+				return false;
+			}
+		}
+
+		foreach ( self::SECRET_KEY_SUFFIXES as $suffix ) {
+			if ( substr( $needle, -strlen( $suffix ) ) === $suffix ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Redact credential values before they are persisted as record metadata.
+	 *
+	 * Accepts either a scalar (redacted when $key itself looks secret) or an
+	 * array of settings (each secret-looking member redacted, recursively).
+	 * Values are replaced rather than removed so the audit trail still shows
+	 * that the field changed, without retaining the credential.
+	 *
+	 * @param mixed  $value Value about to be logged.
+	 * @param string $key   Setting or field name the value belongs to.
+	 * @return mixed
+	 */
+	public function redact_secret_values( $value, $key = '' ) {
+		if ( is_array( $value ) ) {
+			// A secret parent may key credentials by opaque IDs (e.g. Jetpack
+			// `user_tokens` by user ID), so pass it down over child names.
+			$inherited_key = $this->is_secret_key( $key ) ? $key : null;
+
+			foreach ( $value as $child_key => $child_value ) {
+				$value[ $child_key ] = $this->redact_secret_values(
+					$child_value,
+					null !== $inherited_key ? $inherited_key : (string) $child_key
+				);
+			}
+
+			return $value;
+		}
+
+		if ( $this->is_secret_key( $key ) && ! empty( $value ) ) {
+			return self::REDACTED_PLACEHOLDER;
+		}
+
+		return $value;
 	}
 
 	/**
@@ -256,10 +412,8 @@ abstract class Connector {
 		$result = array_filter(
 			$result,
 			function ( $value ) {
-				// @codingStandardsIgnoreStart
-				// check if is not valid number (is_int, is_numeric and ctype_digit are not enough)
+				// is_int, is_numeric and ctype_digit are not enough.
 				return (string) (int) $value !== (string) $value;
-				// @codingStandardsIgnoreEnd
 			}
 		);
 

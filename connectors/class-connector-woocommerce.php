@@ -13,10 +13,8 @@ namespace WP_Stream;
 class Connector_Woocommerce extends Connector {
 	/**
 	 * Context name
-	 *
-	 * @var string
 	 */
-	public $name = 'woocommerce';
+	public string $name = 'woocommerce';
 
 	/**
 	 * Holds tracked plugin minimum version required
@@ -27,10 +25,8 @@ class Connector_Woocommerce extends Connector {
 
 	/**
 	 * Actions registered for this context
-	 *
-	 * @var array
 	 */
-	public $actions = array(
+	public array $actions = array(
 		'wp_stream_record_array',
 		'updated_option',
 		'transition_post_status',
@@ -46,10 +42,8 @@ class Connector_Woocommerce extends Connector {
 
 	/**
 	 * Taxonomies tracked by this connector.
-	 *
-	 * @var array
 	 */
-	public $taxonomies = array(
+	public array $taxonomies = array(
 		'product_type',
 		'product_cat',
 		'product_tag',
@@ -59,10 +53,8 @@ class Connector_Woocommerce extends Connector {
 
 	/**
 	 * Post-types tracked by this connector.
-	 *
-	 * @var array
 	 */
-	public $post_types = array(
+	public array $post_types = array(
 		'product',
 		'product_variation',
 		'shop_order',
@@ -85,17 +77,15 @@ class Connector_Woocommerce extends Connector {
 
 	/**
 	 * Caches WooCommerce settings.
-	 *
-	 * @var array
 	 */
-	private $settings = array();
+	private array $settings = array();
 
 	/**
 	 * Stores the WooCommerce version number.
 	 *
 	 * @var string|null
 	 */
-	private $plugin_version = null;
+	private ?string $plugin_version = null;
 
 	/**
 	 * Register connection
@@ -174,6 +164,11 @@ class Connector_Woocommerce extends Connector {
 			$this->settings_pages
 		);
 
+		/**
+		 * Filter WooCommerce connector context labels.
+		 *
+		 * @param array $context_labels
+		 */
 		return apply_filters( 'wp_stream_woocommerce_contexts', $context_labels );
 	}
 
@@ -242,6 +237,11 @@ class Connector_Woocommerce extends Connector {
 			),
 		);
 
+		/**
+		 * Filter WooCommerce custom settings tracked by the connector.
+		 *
+		 * @param array $custom_settings
+		 */
 		return apply_filters( 'wp_stream_woocommerce_custom_settings', $custom_settings );
 	}
 
@@ -723,6 +723,12 @@ class Connector_Woocommerce extends Connector {
 				continue;
 			}
 
+			// Payment gateway options are whole settings arrays belonging to
+			// third-party gateways, and they routinely co-locate operational
+			// settings with live API secrets and webhook signing keys. Redact
+			// credential-looking members before serializing, otherwise the
+			// secret is persisted in stream_meta and readable by every Stream
+			// viewer and record-detail API consumer.
 			$this->log(
 				/* translators: %1$s: a setting name, %2$s: a setting type (e.g. "Direct Deposit", "Payment Method") */
 				__( '"%1$s" %2$s updated', 'stream' ),
@@ -733,8 +739,8 @@ class Connector_Woocommerce extends Connector {
 					'tab'       => $this->settings[ $option ]['tab'],
 					'section'   => $this->settings[ $option ]['section'],
 					'option'    => $option,
-					'old_value' => maybe_serialize( $old_value ),
-					'value'     => maybe_serialize( $value ),
+					'old_value' => maybe_serialize( $this->redact_secret_values( $old_value, $option ) ),
+					'value'     => maybe_serialize( $this->redact_secret_values( $value, $option ) ),
 				),
 				null,
 				$this->settings[ $option ]['tab'],
@@ -768,6 +774,16 @@ class Connector_Woocommerce extends Connector {
 			$settings_pages = array();
 
 			foreach ( \WC_Admin_Settings::get_settings_pages() as $page ) {
+				/**
+				 * Skip malformed entries. Third-party plugins can hook the
+				 * `woocommerce_get_settings_pages` filter and (due to bugs of
+				 * their own) push non-object values onto the array; we
+				 * shouldn't fatal on data we don't control.
+				 */
+				if ( ! is_object( $page ) || ! method_exists( $page, 'add_settings_page' ) ) {
+					continue;
+				}
+
 				/**
 				 * Get ID / Label of the page, since they're protected, by hacking into
 				 * the callback filter for 'woocommerce_settings_tabs_array'.
