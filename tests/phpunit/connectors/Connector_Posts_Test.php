@@ -127,7 +127,7 @@ class Connector_Posts_Test extends WP_StreamTestCase {
 				$this->callback( array( self::class, 'assert_post_transition_context' ) ),
 				$this->greaterThan( 0 ),
 				$this->equalTo( 'post' ),
-				$this->equalTo( 'updated' )
+				$this->equalTo( 'published' )
 			);
 
 		wp_update_post(
@@ -366,7 +366,7 @@ class Connector_Posts_Test extends WP_StreamTestCase {
 				$this->callback( array( self::class, 'assert_post_transition_context' ) ),
 				$this->greaterThan( 0 ),
 				$this->equalTo( 'post' ),
-				$this->equalTo( 'updated' )
+				$this->equalTo( 'published' )
 			);
 
 		$time = strtotime( 'now' );
@@ -595,7 +595,7 @@ class Connector_Posts_Test extends WP_StreamTestCase {
 				$this->callback( array( self::class, 'assert_post_transition_context' ) ),
 				$this->greaterThan( 0 ),
 				$this->equalTo( 'post' ),
-				$this->equalTo( 'created' )
+				$this->equalTo( 'published' )
 			);
 
 		wp_insert_post(
