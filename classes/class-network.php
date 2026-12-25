@@ -21,17 +21,13 @@ class Network {
 
 	/**
 	 * Network page slug
-	 *
-	 * @var string
 	 */
-	public $network_settings_page_slug = 'wp_stream_network_settings';
+	public string $network_settings_page_slug = 'wp_stream_network_settings';
 
 	/**
 	 * The option name for the network settings.
-	 *
-	 * @var string
 	 */
-	public $network_settings_option = 'wp_stream_network';
+	public string $network_settings_option = 'wp_stream_network';
 
 	/**
 	 * Class constructor
@@ -53,7 +49,7 @@ class Network {
 
 		// Actions.
 		add_action( 'init', array( $this, 'ajax_network_admin' ) );
-		add_action( 'network_admin_menu', array( $this->plugin->admin, 'register_menu' ) );
+		add_action( 'network_admin_menu', array( $this->plugin->admin->menu, 'register_menu' ) );
 		add_action( 'network_admin_menu', array( $this, 'admin_menu_screens' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu_screens' ) );
 		add_action( 'admin_bar_menu', array( $this, 'network_admin_bar_menu' ), 99 );
@@ -86,18 +82,51 @@ class Network {
 	public function ajax_network_admin() {
 		$http_referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
 
+		// Prefer filterable `wp_doing_ajax()` (WP 4.7+); the plugin supports 4.6.
+		$doing_ajax = function_exists( 'wp_doing_ajax' )
+			? wp_doing_ajax()
+			: ( defined( 'DOING_AJAX' ) && DOING_AJAX );
+
 		if (
-			defined( 'DOING_AJAX' )
-			&&
-			DOING_AJAX
+			$doing_ajax
 			&&
 			0 === stripos( $http_referer, network_admin_url() )
+			&&
+			$this->can_view_network_records()
 		) {
 			define( 'WP_NETWORK_ADMIN', true );
 			return WP_NETWORK_ADMIN;
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the current user is allowed to read records across the whole
+	 * network (and to be treated as being in the Network Admin).
+	 *
+	 * The Referer prefix checked in ajax_network_admin() is caller-controlled,
+	 * so it can only ever be a UI hint about where a request came from -- never
+	 * a source of authority. Network-wide record access additionally requires a
+	 * real network capability, otherwise a site-level Stream viewer could spoof
+	 * the header to lift the per-blog restriction applied in
+	 * network_query_args() or to have their actions logged against blog_id 0.
+	 *
+	 * @return bool
+	 */
+	public function can_view_network_records() {
+		if ( ! is_multisite() ) {
+			return false;
+		}
+
+		// WP-CLI runs with shell-level access and usually with no logged-in
+		// user, so capability checks would fail for a legitimate operator and
+		// break `wp stream query --blog_id=N`. It sits outside this boundary.
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			return true;
+		}
+
+		return current_user_can( 'manage_network_options' );
 	}
 
 	/**
@@ -167,13 +196,13 @@ class Network {
 		remove_submenu_page( $this->plugin->admin->records_page_slug, 'wp_stream_settings' );
 		remove_submenu_page( $this->plugin->admin->records_page_slug, 'edit.php?post_type=wp_stream_alerts' );
 
-		$this->plugin->admin->screen_id['network_settings'] = add_submenu_page(
+		$this->plugin->admin->menu->screen_id['network_settings'] = add_submenu_page(
 			$this->plugin->admin->records_page_slug,
 			__( 'Stream Network Settings', 'stream' ),
 			__( 'Network Settings', 'stream' ),
 			$this->plugin->admin->settings_cap,
 			$this->network_settings_page_slug,
-			array( $this->plugin->admin, 'render_settings_page' )
+			array( $this->plugin->admin->settings, 'render_settings_page' )
 		);
 	}
 
@@ -246,6 +275,11 @@ class Network {
 			return $fields;
 		}
 
+		/**
+		 * Filter hidden option fields on per-site settings when network activated.
+		 *
+		 * @param array $stream_hidden_options Stream hidden options.
+		 */
 		$stream_hidden_options = apply_filters(
 			'wp_stream_hidden_option_fields',
 			array(
@@ -258,6 +292,11 @@ class Network {
 			)
 		);
 
+		/**
+		 * Filter hidden option fields on network settings when network activated.
+		 *
+		 * @param array $network_hidden_options Network hidden options.
+		 */
 		$network_hidden_options = apply_filters(
 			'wp_stream_network_option_fields',
 			array(
@@ -335,7 +374,7 @@ class Network {
 			$labels[ $network_key ] = array();
 		}
 
-		foreach ( $this->plugin->settings->get_fields() as $section_slug => $section ) {
+		foreach ( $this->plugin->settings->registry->get_fields() as $section_slug => $section ) {
 			foreach ( $section['fields'] as $field ) {
 				$labels[ $network_key ][ sprintf( '%s_%s', $section_slug, $field['name'] ) ] = $field['title'];
 			}
@@ -375,14 +414,14 @@ class Network {
 
 			$value          = array();
 			$posted_options = isset( $_POST[ $option ] ) && is_array( $_POST[ $option ] ) ? wp_unslash( $_POST[ $option ] ) : array();
-			$sections       = $this->plugin->settings->get_fields();
+			$sections       = $this->plugin->settings->registry->get_fields();
 
 			foreach ( $sections as $section_name => $section ) {
 				foreach ( $section['fields'] as $field_idx => $field ) {
 					$option_key = $section_name . '_' . $field['name'];
 
 					if ( isset( $posted_options[ $option_key ] ) ) {
-						$value[ $option_key ] = $this->plugin->settings->sanitize_setting_by_field_type( $posted_options[ $option_key ], $field['type'] );
+						$value[ $option_key ] = $this->plugin->settings->sanitizer->sanitize_setting_by_field_type( $posted_options[ $option_key ], $field['type'] );
 					} else {
 						$value[ $option_key ] = false;
 					}
@@ -501,6 +540,19 @@ class Network {
 	 */
 	public function network_query_args( $args ) {
 		$args['site_id'] = is_numeric( $args['site_id'] ) ? $args['site_id'] : get_current_site()->id;
+
+		// Only users with a network capability may choose which blog to read
+		// from. For everyone else the requested blog_id is ignored entirely and
+		// forced to the current blog: a numeric type check is not an
+		// authorization check, and the Stream tables are shared across the
+		// whole network, so honouring an arbitrary ?blog_id= would let a
+		// site-level viewer read another site's activity.
+		if ( ! $this->can_view_network_records() ) {
+			$args['blog_id'] = get_current_blog_id();
+
+			return $args;
+		}
+
 		$args['blog_id'] = is_numeric( $args['blog_id'] ) ? $args['blog_id'] : ( is_network_admin() ? null : get_current_blog_id() );
 
 		return $args;
@@ -517,8 +569,8 @@ class Network {
 	 */
 	public function network_admin_page_title( $page_title ) {
 		if ( is_network_admin() ) {
-			/* translators: %d: number of sites on the network (e.g. "42") */
-			$site_count = sprintf( _n( '%d site', '%d sites', get_blog_count(), 'stream' ), number_format( get_blog_count() ) );
+			/* translators: %s: number of sites on the network (e.g. "1,234") */
+			$site_count = sprintf( _n( '%s site', '%s sites', get_blog_count(), 'stream' ), number_format( get_blog_count() ) );
 			$page_title = sprintf( '%s (%s)', $page_title, $site_count );
 		}
 
