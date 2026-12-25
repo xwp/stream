@@ -36,11 +36,9 @@ class Date_Interval {
 		$timezone = get_option( 'timezone_string' );
 
 		if ( empty( $timezone ) ) {
-			$gmt_offset = (int) get_option( 'gmt_offset' );
-			$timezone   = timezone_name_from_abbr( '', $gmt_offset * 3600, true );
-			if ( false === $timezone ) {
-				$timezone = timezone_name_from_abbr( '', $gmt_offset * 3600, false );
-			}
+			// A fixed UTC offset has no daylight saving transitions.
+			$minutes  = (int) ( (float) get_option( 'gmt_offset' ) * 60 );
+			$timezone = sprintf( '%s%02d:%02d', $minutes < 0 ? '-' : '+', intdiv( abs( $minutes ), 60 ), abs( $minutes ) % 60 );
 		}
 
 		try {

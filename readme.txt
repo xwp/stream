@@ -2,8 +2,9 @@
 Contributors: xwp
 Tags: activity log, audit log, event log, user tracking, security
 Requires at least: 4.6
-Tested up to: 7.0
-Stable tag: 4.2.2
+Requires PHP: 7.4
+Tested up to: 7.1
+Stable tag: 4.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -41,6 +42,7 @@ With Stream’s powerful activity logging, you’ll have the information you nee
 
 = Built-In Tracking For Core Actions: =
 
+ * WordPress AI Client (WP 7.0+)
  * Posts
  * Pages
  * Custom Post Types
@@ -101,9 +103,34 @@ As a workaround, you can use the `wp_stream_client_ip_address` filter to adapt t
 ⚠️ **WARNING:** The above is an insecure workaround that you should only use when you fully understand what this implies. Relying on any variable with the `HTTP_*` prefix is prone to spoofing and cannot be trusted!
 
 
+= AI Client (WordPress 7.0+) =
+
+When WordPress 7.0+ provides the AI Client event dispatcher (`WP_AI_Client_Event_Dispatcher`), Stream logs each AI generation as an activity record under **AI Client → Prompts → Generated**. If the dispatcher is not available, the connector registers no hooks and has no effect.
+
+By default, Stream stores metadata for every generation: operation, provider, model, input/thought/output token counts, duration, finish reason, and other extended fields when present. The activity summary shows a one-line preview (for example, `chat via openai/gpt-4o (tokens: 120/0/45) in 842ms`); the three numbers are input, thought, then output. Multiline summaries display only the first line in the list table; open a record to see the full text.
+
+Prompt and response text are **not** logged by default. To opt in, enable **Log Prompt and Response text** under **Stream → Settings → AI Client**. When enabled, prompt and response text are appended to the activity summary (not stored in meta, which is size-limited) and may be forwarded to any configured Stream alerts or webhooks (e.g. Slack, IFTTT). HTML is stripped on insert, so stored and forwarded text is not a byte-for-byte copy of the generation. **Privacy Warning:** This content may include personally identifiable information (PII). Ensure your privacy policy covers AI data collection before enabling. Use the `wp_stream_ai_client_log_prompt` and `wp_stream_ai_client_log_response` filters below to redact or omit text before it is stored.
+
+Developers can filter stored text when the setting is enabled:
+
+* `wp_stream_ai_client_log_prompt` — filter prompt text before it is stored; return an empty string to omit it.
+* `wp_stream_ai_client_log_response` — filter response text before it is stored; return an empty string to omit it.
+
+
 == Known Issues ==
 
  * We have temporarily disabled the data removal feature through plugin uninstallation, starting with version 3.9.3. We identified a few edge cases that did not behave as expected and we decided that a temporary removal is preferable at this time for such an impactful and irreversible operation. Our team is actively working on refining this feature to ensure it performs optimally and securely. We plan to reintroduce it in a future update with enhanced safeguards.
+
+
+== Frequently Asked Questions ==
+
+= How do I use a custom translation? =
+
+Stream no longer ships translation files inside the plugin. WordPress loads translations from language packs installed in `wp-content/languages/plugins/` (for example `stream-fr_FR.mo`). Files in that directory survive plugin updates.
+
+To override a language pack, place your compiled `stream-{locale}.mo` in `wp-content/languages/plugins/`. To load a file from another location, use the [`load_textdomain_mofile`](https://developer.wordpress.org/reference/hooks/load_textdomain_mofile/) filter.
+
+Contributions belong on [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/stream/).
 
 
 == Contribute ==
@@ -132,12 +159,107 @@ Thank you for wanting to make Stream better for everyone!
 
 == Upgrade Notice ==
 
+= 4.5.2 =
+
+Security fix: guest comments are no longer recorded as a registered user when they use that user's email address. Also fixes the records screen date filters on sites with a manual UTC offset.
+
+= 4.5.1 =
+
+Fixes a fatal error when BuddyPress components change outside wp-admin. Record summaries on the records screen are now escaped, so custom connectors that put HTML in summaries show that HTML as text.
+
+= 4.5.0 =
+
+Security fix for a stored cross-site scripting vulnerability in the records user filter (CVE-2026-119216). Also note: custom connectors, alert types, alert triggers, and exporters must not redeclare Stream's properties. Assign them in the constructor. See the changelog.
+
+= 4.4.0 =
+
+On multisite, access to the records of another site and changes to network-wide settings now need the `manage_network_options` capability. Stream no longer writes integration credentials, such as API keys and tokens, into option-change records. See the changelog for details.
+
 = 4.0.0 =
 
 Use only `$_SERVER['REMOTE_ADDR']` as the client IP address for event logs without additional support for `X-Forwarded-For` HTTP request header value which could be spoofed. See the changelog for additional details.
 
 
 == Changelog ==
+
+= 4.5.2 - December 22, 2026 =
+
+Security:
+
+* Attribute comment records only to the user stored on the comment. Guest comments that use a registered user's email address are no longer recorded as that user. Reported by Devin McLaughlin (`n0de1918`).
+
+Bug Fixes:
+
+* Record comments by logged-in users as their own when comments don't require logging in.
+* Use the site's manual UTC offset, including offsets with minutes, for the date filters on the records screen.
+* Stop a fatal error when a discount name in Easy Digital Downloads contains `%`.
+* Stop a PHP warning in the bbPress connector when a reply's topic no longer exists.
+* Skip invalid WooCommerce settings pages added by other plugins instead of causing a fatal error.
+
+[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#452---december-22-2026)
+
+= 4.5.1 - November 16, 2026 =
+
+Security:
+
+* Escape record summaries on the records screen. Custom connectors that put HTML in record summaries now show that HTML as text.
+
+Bug Fixes:
+
+* Show BuddyPress group and profile field names that contain `%` or `<` as literal text, and stop errors during logging.
+* Stop BuddyPress component changes from causing a fatal error outside wp-admin.
+* Log new BuddyPress profile fields as created instead of updated.
+
+[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#451---november-16-2026)
+
+= 4.5.0 - November 12, 2026 =
+
+Security:
+
+* Fix a stored cross-site scripting vulnerability (CVE-2026-119216) in the records screen user filter. Reported by Mohamed Amgad Khater (`mamgad`) via Wordfence.
+
+Breaking Changes:
+
+* Raise the minimum PHP version from 7.2 to 7.4.
+* Custom connectors, alert types, alert triggers, and exporters that redeclare Stream's public properties without matching types now cause a fatal error. Assign the values in the constructor instead, for example `$this->slug = 'my_alert';`, which works with Stream versions before and after 4.5.0.
+
+Enhancements:
+
+* Replace Select2 with native select controls across the admin, with an accessible Ajax user combobox on sites above the preload cap.
+* Add an Outgoing Webhook alert and an AI Client connector for WordPress 7.0+.
+
+[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#450---november-12-2026)
+
+= 4.4.0 - August 31, 2026 =
+
+Security:
+
+* Keep multisite record reads inside the current site, and make a network capability necessary for changes to network-wide settings.
+* Remove integration credentials from option-change records. Secret values now show as `[redacted]`.
+* Withhold alert destination credentials, such as Slack webhook URLs, from the `stream/get-alerts` ability.
+
+Bug Fixes:
+
+* Correct a false "SITE IS DISCONNECTED" error from `wp stream query` on a site with no records.
+* Correct a fatal error when a Stream capability check runs before `init`.
+* Correct a PHP warning for a password reset request that gives an unknown user.
+
+[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#440---august-31-2026)
+
+= 4.3.0 - July 18, 2026 =
+
+Enhancements:
+
+* Make Action Scheduler usage optional at runtime: deferred purge / reset work now runs through a scheduler abstraction that defaults to Action Scheduler but can fall back to WP-Cron via the `wp_stream_use_action_scheduler` filter.
+* Add the `wp_stream_enable_auto_purge` filter (default `true`) to disable all TTL record auto-purge scheduling regardless of backend.
+* Surface a warning on the WP-Cron fallback when a large-table purge or reset is queued.
+
+Bug Fixes:
+
+* Log the WooCommerce order ID instead of the order object in order event records.
+* Fix PHP 8.4 deprecation warnings.
+
+[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#430---july-18-2026)
 
 = 4.2.2 - July 6, 2026 =
 
@@ -160,29 +282,6 @@ Bug Fixes:
 
 = 4.2.0 - May 28, 2026 =
 
-New Features:
-
-* Expose Stream abilities via the WordPress MCP Adapter when present, enabling AI tools to query Stream records through the Abilities API.
-
-Bug Fixes:
-
-* Fix unbounded growth of `stream` / `stream_meta` tables: the TTL-based auto-purge now runs via Action Scheduler with batched deletion, resolving database bloat on large sites.
-* Fix orphan `stream_meta` rows accumulating across repeated purge cycles with a terminal orphan reaper at the end of every auto-purge chain.
-* Skip Action Scheduler queries on front-end pageloads, eliminating unnecessary queries per pageview.
-
-Enhancements:
-
-* Add a Clean Orphaned Meta link under Settings → Advanced for one-shot cleanup on already-bloated installs.
-* Replace the legacy `wp_stream_auto_purge` WP-Cron event with a recurring Action Scheduler action, with run history visible under Tools → Scheduled Actions.
-
-[View the full release notes on GitHub.](https://github.com/xwp/stream/blob/master/changelog.md#420---may-28-2026)
-
-= 4.1.2 - February 19, 2026 =
-
-[View the release notes.](https://github.com/xwp/stream/blob/master/changelog.md#412---february-19-2026)
-
-= 4.1.1 - February 3, 2025 =
-
-[View the release notes.](https://github.com/xwp/stream/blob/master/changelog.md#411---february-3-2025)
+[View the release notes.](https://github.com/xwp/stream/blob/master/changelog.md#420---may-28-2026)
 
 [See the full changelog for all releases.](https://github.com/xwp/stream/blob/master/changelog.md)

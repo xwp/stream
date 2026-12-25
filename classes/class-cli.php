@@ -208,13 +208,13 @@ class CLI extends \WP_CLI_Command {
 	 * @param array $records The input array of records.
 	 */
 	private function csv_format( $records ) {
-		$output = fopen( 'php://output', 'w' ); // @codingStandardsIgnoreLine Clever output for WP CLI using php://output
+		$output = fopen( 'php://output', 'w' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- reason: WP-CLI CSV is written to php://output, not a filesystem path.
 
 		foreach ( $records as $line ) {
 			fputcsv( $output, $line, ',', '"', '\\' );
 		}
 
-		fclose( $output ); // @codingStandardsIgnoreLine
+		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- reason: closing the php://output stream handle, not a WP_Filesystem file.
 	}
 
 	/**
@@ -223,14 +223,19 @@ class CLI extends \WP_CLI_Command {
 	 * @return void
 	 */
 	private function connection() {
-		$query = wp_stream_get_instance()->db->query(
+		global $wpdb;
+
+		wp_stream_get_instance()->db->query(
 			array(
 				'records_per_page' => 1,
 				'fields'           => 'created',
 			)
 		);
 
-		if ( ! $query ) {
+		// An empty result set is valid (e.g. a fresh site with no logged
+		// activity yet); only a genuine database error means the site is
+		// disconnected.
+		if ( ! empty( $wpdb->last_error ) ) {
 			\WP_CLI::error( esc_html__( 'SITE IS DISCONNECTED', 'stream' ) );
 		}
 	}

@@ -13,17 +13,13 @@ namespace WP_Stream;
 class Connector_Comments extends Connector {
 	/**
 	 * Connector slug
-	 *
-	 * @var string
 	 */
-	public $name = 'comments';
+	public string $name = 'comments';
 
 	/**
 	 * Actions registered for this connector
-	 *
-	 * @var array
 	 */
-	public $actions = array(
+	public array $actions = array(
 		'comment_flood_trigger',
 		'wp_insert_comment',
 		'edit_comment',
@@ -93,6 +89,11 @@ class Connector_Comments extends Connector {
 	 * @return array Comment type label translations
 	 */
 	public function get_comment_type_labels() {
+		/**
+		 * Filter comment type labels for the Comments connector.
+		 *
+		 * @param array $comment_type_labels
+		 */
 		return apply_filters(
 			'wp_stream_comments_comment_type_labels',
 			array(
@@ -168,9 +169,8 @@ class Connector_Comments extends Connector {
 	/**
 	 * Fetches the comment author and returns the specified field.
 	 *
-	 * This also takes into consideration whether or not the blog requires only
-	 * name and e-mail or that users be logged in to comment. In either case it
-	 * will try to see if the e-mail provided does belong to a registered user.
+	 * Uses the user stored on the comment, or the comment's author name when
+	 * no user is stored.
 	 *
 	 * @param object|int $comment  A comment object or comment ID.
 	 * @param string     $field    What field you want to return.
@@ -180,26 +180,16 @@ class Connector_Comments extends Connector {
 	public function get_comment_author( $comment, $field = 'id' ) {
 		$comment = is_object( $comment ) ? $comment : get_comment( absint( $comment ) );
 
-		$req_name_email = get_option( 'require_name_email' );
-		$req_user_login = get_option( 'comment_registration' );
-
 		$user_id   = 0;
-		$user_name = esc_html__( 'Guest', 'stream' );
+		$user_name = ! empty( $comment->comment_author ) ? $comment->comment_author : esc_html__( 'Guest', 'stream' );
 
 		$output = '';
 
-		if ( $req_name_email && isset( $comment->comment_author_email ) && isset( $comment->comment_author ) ) {
-			$user      = get_user_by( 'email', $comment->comment_author_email );
-			$user_id   = isset( $user->ID ) ? $user->ID : 0;
-			$user_name = isset( $user->display_name ) ? $user->display_name : $comment->comment_author;
-		}
+		$user = ! empty( $comment->user_id ) ? get_user_by( 'id', $comment->user_id ) : false;
 
-		if ( $req_user_login && ! empty( $comment->user_id ) ) {
-			$user = get_user_by( 'id', $comment->user_id );
-			if ( $user ) {
-				$user_id   = $user->ID;
-				$user_name = $user->display_name;
-			}
+		if ( $user ) {
+			$user_id   = $user->ID;
+			$user_name = $user->display_name;
 		}
 
 		if ( 'id' === $field ) {
@@ -660,6 +650,11 @@ class Connector_Comments extends Connector {
 	 * @return  array  List of ignored comment types
 	 */
 	public function get_ignored_comment_types() {
+		/**
+		 * Filter excluded comment types for the Comments connector.
+		 *
+		 * @param array $ignored_comment_types
+		 */
 		return apply_filters(
 			'wp_stream_comments_exclude_comment_types',
 			array()
