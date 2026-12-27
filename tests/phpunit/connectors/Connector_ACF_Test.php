@@ -187,6 +187,42 @@ class Connector_ACF_Test extends WP_StreamTestCase {
 	}
 
 	/**
+	 * Tests that removing a setting from a field group doesn't trigger a PHP warning.
+	 */
+	public function test_callback_post_updated_with_removed_setting() {
+		$field_group = $this->update_acf_field_group( array( 'hide_on_screen' => array( 'excerpt' ) ) );
+
+		$settings = maybe_unserialize( get_post( $field_group['ID'] )->post_content );
+		$this->assertSame( array( 'excerpt' ), $settings['hide_on_screen'] );
+		unset( $settings['hide_on_screen'] );
+
+		// Removed settings are not logged.
+		$this->mock->expects( $this->never() )->method( 'log' );
+
+		set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- reason: PHPUnit does not fail on warnings here.
+			function ( $errno, $errstr ) {
+				throw new \ErrorException( $errstr ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			},
+			E_WARNING
+		);
+
+		try {
+			wp_update_post(
+				wp_slash(
+					array(
+						'ID'           => $field_group['ID'],
+						'post_content' => maybe_serialize( $settings ),
+					)
+				)
+			);
+		} finally {
+			restore_error_handler();
+		}
+
+		$this->assertGreaterThan( 0, did_action( $this->action_prefix . 'callback_post_updated' ) );
+	}
+
+	/**
 	 * Tests the "check_meta_values" function for adding post meta.
 	 */
 	public function test_check_meta_values_add_post_meta() {
