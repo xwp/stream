@@ -198,7 +198,7 @@ class Connector_ACF extends Connector {
 		// Process updated properties.
 		foreach ( $updated_keys as $prop ) {
 			$old_value = null;
-			$value     = $_new[ $prop ];
+			$value     = $_new[ $prop ] ?? null;
 			if ( empty( $value ) && is_array( $_old ) && ! empty( $_old[ $prop ] ) ) {
 				$action    = 'deleted';
 				$old_value = $_old[ $prop ];
